@@ -5,6 +5,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, SelectField, type FieldOption } from '@/components/forms/Field';
+import ReceiptFileField from '@/components/goals/ReceiptFileField';
+import { uploadReceipt } from '@/lib/upload-receipt';
 
 /** A goal the new transaction is pinned to, and the account that holds it. */
 export interface FixedGoal {
@@ -128,6 +130,10 @@ function initialState(
  * Once a goal is set, "Solo en la meta" can isolate the movement: it then
  * counts towards that goal and is left out of every owner total, for money the
  * owner already records elsewhere.
+ *
+ * Opened from a goal to create a movement, it also takes an optional receipt,
+ * uploaded after the movement is saved. A failed upload leaves the movement
+ * saved and says so.
  */
 export default function TransactionForm({
   lookups,
@@ -139,6 +145,9 @@ export default function TransactionForm({
   const [form, setForm] = useState<FormState>(() => initialState(transaction, fixedGoal));
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receiptFailed, setReceiptFailed] = useState(false);
+  const acceptsReceipt = fixedGoal !== undefined && transaction === null;
   const [saving, setSaving] = useState(false);
 
   const isTransfer = form.direction === 'transfer';
@@ -212,6 +221,24 @@ export default function TransactionForm({
       setFormError(body?.error ?? 'No se pudo guardar');
       setFieldErrors(body?.fields ?? {});
       return;
+    }
+
+    if (acceptsReceipt && receipt !== null && fixedGoal !== undefined) {
+      setSaving(true);
+      const created = (await response.json().catch(() => null)) as { id?: string } | null;
+      try {
+        if (created?.id === undefined) throw new Error('No se recibió el movimiento creado');
+        await uploadReceipt(fixedGoal.id, created.id, receipt);
+      } catch (caught) {
+        const reason = caught instanceof Error ? caught.message : 'error desconocido';
+        setFormError(
+          `El movimiento se guardó, pero el recibo no se pudo subir (${reason}). Puedes adjuntarlo desde la lista de movimientos.`,
+        );
+        setReceiptFailed(true);
+        setSaving(false);
+        return;
+      }
+      setSaving(false);
     }
 
     onSaved();
@@ -389,13 +416,25 @@ export default function TransactionForm({
         />
       </Field>
 
+      {acceptsReceipt && (
+        <ReceiptFileField file={receipt} onChange={setReceipt} disabled={saving} />
+      )}
+
       <div className="flex justify-end gap-2 pt-1">
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? 'Guardando…' : 'Guardar'}
-        </Button>
+        {receiptFailed ? (
+          <Button type="button" onClick={onSaved}>
+            Cerrar
+          </Button>
+        ) : (
+          <>
+            <Button type="button" variant="ghost" onClick={onCancel}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Guardando…' : 'Guardar'}
+            </Button>
+          </>
+        )}
       </div>
     </form>
   );

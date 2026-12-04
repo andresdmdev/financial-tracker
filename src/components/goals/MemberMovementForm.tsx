@@ -4,6 +4,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, SelectField, type FieldOption } from '@/components/forms/Field';
+import ReceiptFileField from '@/components/goals/ReceiptFileField';
+import { uploadReceipt } from '@/lib/upload-receipt';
 import {
   Dialog,
   DialogContent,
@@ -65,6 +67,10 @@ function emptyForm(): FormState {
  * owner's accounts or categories, so neither is asked for. The server takes
  * both from the share. "Por dónde se pagó" is free text describing the guest's
  * own means of payment, not one of the owner's accounts.
+ *
+ * An optional receipt is uploaded once the movement exists, since its storage
+ * path needs the movement's id. If only the upload fails, the movement stays
+ * saved and the form says so instead of pretending nothing happened.
  */
 export default function MemberMovementForm({ goalId }: Props): React.ReactElement {
   const [isOpen, setOpen] = useState(false);
@@ -72,6 +78,8 @@ export default function MemberMovementForm({ goalId }: Props): React.ReactElemen
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receiptFailed, setReceiptFailed] = useState(false);
 
   const update = <K extends keyof FormState>(field: K, value: FormState[K]): void => {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -110,6 +118,22 @@ export default function MemberMovementForm({ goalId }: Props): React.ReactElemen
       setFieldErrors(body?.fields ?? {});
       setSaving(false);
       return;
+    }
+
+    if (receipt !== null) {
+      const created = (await response.json().catch(() => null)) as { id?: string } | null;
+      try {
+        if (created?.id === undefined) throw new Error('No se recibió el movimiento creado');
+        await uploadReceipt(goalId, created.id, receipt);
+      } catch (caught) {
+        const reason = caught instanceof Error ? caught.message : 'error desconocido';
+        setFormError(
+          `El movimiento se guardó, pero el recibo no se pudo subir (${reason}). Puedes adjuntarlo desde la lista de movimientos.`,
+        );
+        setReceiptFailed(true);
+        setSaving(false);
+        return;
+      }
     }
 
     window.location.reload();
@@ -238,13 +262,23 @@ export default function MemberMovementForm({ goalId }: Props): React.ReactElemen
             />
           </Field>
 
+          <ReceiptFileField file={receipt} onChange={setReceipt} disabled={saving} />
+
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? 'Guardando…' : 'Guardar'}
-            </Button>
+            {receiptFailed ? (
+              <Button type="button" onClick={() => window.location.reload()}>
+                Cerrar
+              </Button>
+            ) : (
+              <>
+                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? 'Guardando…' : 'Guardar'}
+                </Button>
+              </>
+            )}
           </div>
         </form>
       </DialogContent>

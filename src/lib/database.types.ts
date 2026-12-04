@@ -146,6 +146,19 @@ type GoalSectionRow = {
   deleted_at: string | null;
 };
 
+type TransactionReceiptRow = {
+  id: string;
+  user_id: string;
+  transaction_id: string;
+  goal_id: string;
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number;
+  created_by_email: string | null;
+  created_by_name: string | null;
+  created_at: string;
+};
+
 type BudgetRow = {
   id: string;
   user_id: string;
@@ -406,6 +419,12 @@ export interface Database {
         Row: GoalShareRow;
         Insert: Insert<GoalShareRow>;
         Update: Partial<GoalShareRow>;
+        Relationships: [];
+      };
+      transaction_receipts: {
+        Row: TransactionReceiptRow;
+        Insert: Insert<TransactionReceiptRow>;
+        Update: Partial<TransactionReceiptRow>;
         Relationships: [];
       };
       goal_sections: {

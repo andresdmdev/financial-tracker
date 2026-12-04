@@ -414,3 +414,26 @@ export const goalSectionInputSchema = z.object({
 });
 
 export type GoalSectionInput = z.infer<typeof goalSectionInputSchema>;
+
+/**
+ * A receipt the browser is about to upload: its final type and size, after any
+ * compression. Mirrors the bucket's allowed types and 5 MB limit.
+ */
+export const receiptUploadSchema = z.object({
+  mime_type: z.enum(['image/webp', 'image/jpeg', 'image/png', 'application/pdf'], {
+    message: 'Solo se aceptan imágenes JPG, PNG, WebP o PDF',
+  }),
+  size_bytes: z
+    .number()
+    .int()
+    .min(1)
+    .max(5 * 1024 * 1024, 'El archivo supera los 5 MB'),
+});
+
+/**
+ * Registers a receipt once its file is in Storage, by the path the server
+ * signed for it.
+ */
+export const receiptRegisterSchema = receiptUploadSchema.extend({
+  path: z.string().min(1).max(300),
+});

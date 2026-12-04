@@ -48,7 +48,8 @@ export type MemberRouteVerdict = 'allow' | 'redirect' | 'forbid';
  * Decides whether a guest may reach a route.
  *
  * Only the detail, tasks and section pages of a shared goal, the endpoint that records a
- * movement on it, the endpoints that create, edit and soft-delete its tasks,
+ * movement on it, the endpoints that upload receipts to its movements (never
+ * delete them), the endpoints that create, edit and soft-delete its tasks,
  * and the read-only exchange rates the goal page shows are open. The rates
  * are public market data and expose nothing of the owner's. Any other page redirects to the guest's first goal
  * so a stray link lands somewhere useful; any other API call is refused.
@@ -62,6 +63,13 @@ export function memberRoute(
   if (page !== null && method === 'GET' && sharedGoalIds.includes(page[1]!)) return 'allow';
 
   if (/^\/api\/exchange-rates\/?$/.test(pathname) && method === 'GET') return 'allow';
+
+  const receipts = pathname.match(
+    /^\/api\/goals\/([^/]+)\/movements\/[^/]+\/receipts(?:\/upload-url)?\/?$/,
+  );
+  if (receipts !== null && method === 'POST' && sharedGoalIds.includes(receipts[1]!)) {
+    return 'allow';
+  }
 
   const tasks = pathname.match(/^\/api\/goals\/([^/]+)\/tasks\/?$/);
   if (tasks !== null && method === 'POST' && sharedGoalIds.includes(tasks[1]!)) return 'allow';

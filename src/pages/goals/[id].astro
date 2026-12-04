@@ -9,6 +9,8 @@ import MemberMovementForm from '@/components/goals/MemberMovementForm';
 import ExchangeRates from '@/components/dashboard/ExchangeRates';
 import GoalTabs from '@/components/goals/GoalTabs.astro';
 import GoalSectionsMenu from '@/components/goals/GoalSectionsMenu';
+import MovementReceipts from '@/components/goals/MovementReceipts';
+import { getGoalReceipts } from '@/lib/queries/receipts';
 import { getGoalSections } from '@/lib/queries/goal-sections';
 import { getOpenGoalTaskCount } from '@/lib/queries/goal-tasks';
 import {
@@ -34,7 +36,7 @@ if (id === undefined) return Astro.redirect('/goals');
 const goal = await getGoal(supabase, id);
 if (goal === null) return Astro.redirect('/goals');
 
-const [movements, progressList, allocations, lookups, shares, openTaskCount, sections] =
+const [movements, progressList, allocations, lookups, shares, openTaskCount, sections, receipts] =
   await Promise.all([
   getGoalMovements(supabase, id),
   getGoalProgress(supabase),
@@ -43,6 +45,7 @@ const [movements, progressList, allocations, lookups, shares, openTaskCount, sec
   isOwner ? getGoalShares(supabase, id) : Promise.resolve([]),
   getOpenGoalTaskCount(supabase, id),
   getGoalSections(supabase, id),
+  getGoalReceipts(supabase, id),
 ]);
 
 const progress = progressList.find((item) => item.goalId === id) ?? null;
@@ -244,6 +247,15 @@ function movementMeta(movement: GoalMovement): string {
                         {author}
                       </span>
                     )}
+                    <MovementReceipts
+                      goalId={goal.id}
+                      transactionId={movement.id}
+                      title={`${movementTitle(movement)} · ${formatUsd(movement.amountUsd)}`}
+                      initialReceipts={receipts.byTransaction[movement.id] ?? []}
+                      canDelete={isOwner}
+                      goalTotal={{ count: receipts.totalCount, bytes: receipts.totalBytes }}
+                      client:visible
+                    />
                     {movement.goalOnly && (
                       <Badge
                         variant="outline"
