@@ -1,7 +1,8 @@
+import { X509Certificate } from 'node:crypto';
 import { get } from 'node:https';
-import { rootCertificates } from 'node:tls';
+import { connect, rootCertificates } from 'node:tls';
 import { z } from 'zod';
-import { BCV_INTERMEDIATE_PEM } from '@/lib/bcv-ca';
+import { BCV_INTERMEDIATES_PEM } from '@/lib/bcv-ca';
 
 /**
  * Server-side retrieval of the bolivar exchange rates shown on the dashboard.
@@ -52,16 +53,24 @@ function extractBcvRate(html: string, id: string): number | null {
   return match === null ? null : parseVesNumber(match[1]!);
 }
 
+const BCV_HOST = 'www.bcv.org.ve';
+
+let aiaIntermediate: string | null = null;
+
 /**
  * Downloads the BCV home page over `node:https` rather than `fetch`, because
  * only the former accepts extra CAs: the site serves an incomplete chain that
- * `BCV_INTERMEDIATE_PEM` completes. Verification is never turned off.
+ * the bundled intermediates, or one fetched from AIA, complete. Verification
+ * is never turned off.
  */
-function getBcvHtml(): Promise<string> {
+function getBcvHtml(extraCa: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     const request = get(
       BCV_URL,
-      { ca: [...rootCertificates, BCV_INTERMEDIATE_PEM], timeout: TIMEOUT_MS },
+      {
+        ca: [...rootCertificates, ...BCV_INTERMEDIATES_PEM, ...extraCa],
+        timeout: TIMEOUT_MS,
+      },
       (response) => {
         if (response.statusCode !== 200) {
           response.resume();
@@ -81,12 +90,61 @@ function getBcvHtml(): Promise<string> {
 }
 
 /**
+ * Fetches the intermediate that signed BCV's current certificate from the URL
+ * the certificate itself names (its AIA "CA Issuers" field), the way browsers
+ * repair an incomplete chain.
+ *
+ * The leaf is read over an unverified handshake only to learn that URL; no
+ * data is trusted from it. The downloaded intermediate is just an extra CA
+ * candidate: the retry still verifies the whole chain up to a bundled root, so
+ * a forged one would simply fail. Cached for the life of the function instance.
+ */
+async function fetchAiaIntermediate(): Promise<string> {
+  if (aiaIntermediate !== null) return aiaIntermediate;
+
+  const issuerUrl = await new Promise<string>((resolve, reject) => {
+    const socket = connect(
+      { host: BCV_HOST, port: 443, servername: BCV_HOST, rejectUnauthorized: false },
+      () => {
+        const leaf = socket.getPeerCertificate();
+        socket.end();
+        const url = leaf.infoAccess?.['CA Issuers - URI']?.[0];
+        if (url === undefined) reject(new Error('El certificado del BCV no indica su emisor'));
+        else resolve(url);
+      },
+    );
+    socket.setTimeout(TIMEOUT_MS, () => socket.destroy(new Error('BCV no respondió a tiempo')));
+    socket.on('error', reject);
+  });
+
+  const response = await fetch(issuerUrl, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`El emisor del certificado respondió ${response.status}`);
+  const pem = new X509Certificate(Buffer.from(await response.arrayBuffer())).toString();
+
+  aiaIntermediate = pem;
+  return pem;
+}
+
+/**
  * Reads the official USD and EUR rates and their value date from the BCV home
  * page. The value date is the day the rate applies to, often a future business
  * day, and is returned as `YYYY-MM-DD`.
+ *
+ * BCV renews its certificate with whichever Sectigo intermediate is current
+ * and keeps serving the wrong one. When the bundled intermediates no longer
+ * match, the right one is fetched from AIA and the request retried once.
  */
 export async function fetchBcvRates(): Promise<BcvRates> {
-  const html = await getBcvHtml();
+  let html: string;
+  try {
+    html = await getBcvHtml(aiaIntermediate === null ? [] : [aiaIntermediate]);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' && code !== 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY') {
+      throw error;
+    }
+    html = await getBcvHtml([await fetchAiaIntermediate()]);
+  }
 
   const date = html.match(/property="dc:date"[^>]*content="(\d{4}-\d{2}-\d{2})/);
   return {
