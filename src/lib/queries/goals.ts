@@ -29,6 +29,8 @@ export interface GoalMovement {
   createdByEmail: string | null;
   createdByName: string | null;
   source: string;
+  /** Counts towards this goal only, never in the owner's general totals. */
+  goalOnly: boolean;
 }
 
 export interface GoalShare {
@@ -96,7 +98,7 @@ export async function getGoalMovements(
     .from('transactions')
     .select(
       `id, occurred_on, direction, amount_usd, amount_local, local_currency, tags, notes,
-       payment_method, created_by_email, created_by_name, source,
+       payment_method, created_by_email, created_by_name, source, goal_only,
        account:account_id (name),
        to_account:to_account_id (name),
        category:category_id (name)`,
@@ -131,6 +133,7 @@ export async function getGoalMovements(
       createdByEmail: row.created_by_email,
       createdByName: row.created_by_name,
       source: row.source,
+      goalOnly: row.goal_only,
     };
   });
 }

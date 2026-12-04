@@ -10,6 +10,10 @@ import { memberMovementInputSchema } from '@/lib/schemas';
  * exactly as if the owner had entered it. The RLS insert policy checks the same
  * fields again, which is what stops a guest calling PostgREST directly. The
  * author is stamped by a trigger from the JWT.
+ *
+ * The movement is goal-only: it counts towards the goal but never in the
+ * owner's totals, budgets or balances, because the owner already records the
+ * money they hand over on their own side. Policy and trigger both enforce it.
  */
 export const POST: APIRoute = async ({ params, request, locals }) => {
   if (locals.user === null) return fail('No autenticado', 401);
@@ -51,6 +55,7 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
           : Number((input.amount_local / input.amount_usd).toFixed(6)),
       status: 'paid',
       goal_id: params.id,
+      goal_only: true,
       tags: input.tags,
       notes: input.notes,
       payment_method: input.payment_method,

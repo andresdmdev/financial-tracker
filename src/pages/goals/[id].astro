@@ -244,6 +244,15 @@ function movementMeta(movement: GoalMovement): string {
                         {author}
                       </span>
                     )}
+                    {movement.goalOnly && (
+                      <Badge
+                        variant="outline"
+                        className="mt-1 font-normal text-muted-foreground"
+                        title="Cuenta en esta meta, no en las transacciones generales"
+                      >
+                        Solo en la meta
+                      </Badge>
+                    )}
                   </div>
                 </li>
               );

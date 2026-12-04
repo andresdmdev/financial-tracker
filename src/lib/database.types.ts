@@ -91,6 +91,7 @@ type TransactionRow = {
   fx_rate_local_usd: number | null;
   status: TxStatus;
   goal_id: string | null;
+  goal_only: boolean;
   tags: string[];
   notes: string | null;
   source: string;
@@ -367,7 +368,7 @@ export interface Database {
       };
       transactions: {
         Row: TransactionRow;
-        Insert: Insert<TransactionRow, 'status' | 'tags' | 'source'>;
+        Insert: Insert<TransactionRow, 'status' | 'tags' | 'source' | 'goal_only'>;
         Update: Partial<TransactionRow>;
         Relationships: [];
       };

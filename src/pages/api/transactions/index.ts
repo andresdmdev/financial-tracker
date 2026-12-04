@@ -7,7 +7,9 @@ import { transactionInputSchema, type TransactionInput } from '@/lib/schemas';
  *
  * The exchange rate is derived here rather than accepted from the client so the
  * three money columns can never disagree, and `user_id` is taken from the
- * session so a request cannot write into someone else's data.
+ * session so a request cannot write into someone else's data. `goal_only`
+ * keeps a goal movement out of every owner total; the trigger forces it on for
+ * a guest's row whatever is sent here.
  */
 export function toRow(input: TransactionInput, userId: string) {
   return {
@@ -26,6 +28,7 @@ export function toRow(input: TransactionInput, userId: string) {
         : Number((input.amount_local / input.amount_usd).toFixed(6)),
     status: input.status,
     goal_id: input.goal_id,
+    goal_only: input.goal_only,
     tags: input.tags,
     notes: input.notes,
     source: 'app',

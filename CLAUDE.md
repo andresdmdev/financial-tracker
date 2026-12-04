@@ -91,7 +91,8 @@ These are enforced by check constraints; code must not work around them.
   (`income | expense | transfer`), never from the sign. `amount_ves` + `fx_rate_ves_usd` preserve the
   original bolivar amount and must be written together or not at all.
 - **Transfers are excluded from every income/expense aggregation.** Moving money into a savings goal is a
-  `transfer`, not an expense. Any new query that sums spending must filter `direction = 'expense'`.
+  `transfer`, not an expense. Any new query that sums spending must filter `direction = 'expense'`
+  (and `not goal_only`, see below).
 - **A `transfer` has `to_account_id` and no `category_id`; anything else has `category_id`.**
 - **Categories are rows, not an enum** (`categories` table) so new ones need no migration. Behavioural
   labels such as `gastos-hormiga` are values in the `tags text[]` column, not categories — a coffee is
@@ -134,6 +135,15 @@ These are enforced by check constraints; code must not work around them.
   select and insert policies on transactions and deliberately no update or delete. Every row a guest writes carries the
   **owner's** `user_id`, the share's account (`En manos de <nombre>`) and the share's category for its
   direction; the insert policy rejects anything else. Never let a guest choose an account or category.
+- **A goal-only movement counts for its goal and nowhere else.** `transactions.goal_only` isolates
+  money the owner already records on their own side (e.g. cash handed to a guest, logged as an expense
+  tagged `papa` / `casa`) so it is not counted twice. `v_goal_progress` and the goal page include it;
+  `v_monthly_summary`, `v_category_spend` (hence `budget_vs_actual`), `v_account_ledger` (hence every
+  balance and net worth), `v_account_monthly_spend`, `v_tag_monthly_spend` and `listTransactions`
+  exclude it — the list shows it only under `?scope=goal`. **Any new view or query that sums the owner's
+  money must filter `not goal_only`.** A guest's movement is always goal-only: `set_transaction_author`
+  forces it on insert and keeps it on update, and `transactions_member_insert` requires it. The owner
+  may opt in per movement with the "Solo en la meta" checkbox, which needs a `goal_id`.
 - **Goal tasks are shared in full and never hard-deleted.** A guest may create, edit and remove the
   tasks of a goal shared with it (`goal_tasks_member_*` select/insert/update; no delete policy), so
   removal sets `deleted_at` and the `set_goal_task_audit` trigger records `deleted_by_email`. A deleted

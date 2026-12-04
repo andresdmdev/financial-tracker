@@ -67,6 +67,7 @@ export const transactionInputSchema = z
     to_account_id: optionalUuid,
     category_id: optionalUuid,
     goal_id: optionalUuid,
+    goal_only: z.boolean().default(false),
     amount_usd: requiredAmount,
     amount_local: optionalAmount,
     local_currency: localCurrency,
@@ -110,6 +111,14 @@ export const transactionInputSchema = z
           message: 'Solo los traslados llevan cuenta destino',
         });
       }
+    }
+
+    if (value.goal_only && value.goal_id === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['goal_only'],
+        message: 'Solo un movimiento con meta puede contar únicamente en la meta',
+      });
     }
 
     if (value.to_account_id !== null && value.to_account_id === value.account_id) {

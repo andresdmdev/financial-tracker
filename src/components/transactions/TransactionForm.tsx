@@ -28,6 +28,7 @@ interface FormState {
   to_account_id: string;
   category_id: string;
   goal_id: string;
+  goal_only: boolean;
   amount_usd: string;
   amount_local: string;
   local_currency: '' | LocalCurrency;
@@ -72,6 +73,7 @@ function initialState(
       to_account_id: fixedGoal.accountId ?? '',
       category_id: '',
       goal_id: fixedGoal.id,
+      goal_only: false,
       amount_usd: '',
       amount_local: '',
       local_currency: '',
@@ -89,6 +91,7 @@ function initialState(
       to_account_id: '',
       category_id: '',
       goal_id: '',
+      goal_only: false,
       amount_usd: '',
       amount_local: '',
       local_currency: '',
@@ -105,6 +108,7 @@ function initialState(
     to_account_id: transaction.toAccountId ?? '',
     category_id: transaction.categoryId ?? '',
     goal_id: transaction.goalId ?? '',
+    goal_only: transaction.goalOnly,
     amount_usd: String(transaction.amountUsd),
     amount_local: transaction.amountLocal === null ? '' : String(transaction.amountLocal),
     local_currency: transaction.localCurrency ?? '',
@@ -120,6 +124,10 @@ function initialState(
  * The direction drives which fields apply: a transfer takes a destination
  * account and no category, everything else takes a category and no destination.
  * The same rule is enforced by the Zod schema and by database constraints.
+ *
+ * Once a goal is set, "Solo en la meta" can isolate the movement: it then
+ * counts towards that goal and is left out of every owner total, for money the
+ * owner already records elsewhere.
  */
 export default function TransactionForm({
   lookups,
@@ -173,6 +181,7 @@ export default function TransactionForm({
       to_account_id: isTransfer ? form.to_account_id : null,
       category_id: isTransfer ? null : form.category_id,
       goal_id: form.goal_id === '' ? null : form.goal_id,
+      goal_only: form.goal_id !== '' && form.goal_only,
       amount_usd: form.amount_usd,
       amount_local: form.amount_local === '' ? null : form.amount_local,
       local_currency: form.local_currency === '' ? null : form.local_currency,
@@ -333,6 +342,28 @@ export default function TransactionForm({
           />
         )}
       </div>
+
+      {form.goal_id !== '' && (
+        <label
+          htmlFor="goal-only"
+          className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-muted/50"
+        >
+          <input
+            id="goal-only"
+            type="checkbox"
+            checked={form.goal_only}
+            onChange={(event) => update('goal_only', event.target.checked)}
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+          />
+          <span className="space-y-0.5">
+            <span className="block text-sm font-medium">Solo en la meta</span>
+            <span className="block text-xs text-muted-foreground">
+              No cuenta en tus transacciones, dashboard, presupuestos ni saldos; solo en el progreso
+              de esta meta.
+            </span>
+          </span>
+        </label>
+      )}
 
       <Field
         label="Etiquetas"

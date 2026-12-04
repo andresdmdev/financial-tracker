@@ -28,6 +28,8 @@ export interface TransactionFilters {
   status?: TxStatus;
   tag?: string;
   search?: string;
+  /** `general` (default) hides goal-only movements; `goal` shows only them. */
+  scope?: 'general' | 'goal';
   page?: number;
   pageSize?: number;
 }
@@ -48,6 +50,7 @@ export interface TransactionListItem {
   toAccountName: string | null;
   goalId: string | null;
   goalName: string | null;
+  goalOnly: boolean;
   tags: string[];
   notes: string | null;
 }
@@ -77,6 +80,7 @@ interface RawTransaction {
   account_id: string;
   to_account_id: string | null;
   goal_id: string | null;
+  goal_only: boolean;
   tags: string[];
   notes: string | null;
   category: JoinedName | null;
@@ -129,6 +133,10 @@ export async function getLookups(supabase: Client): Promise<Lookups> {
  *
  * Every filter is optional and additive; the count comes from the same query so
  * pagination stays consistent with what is being shown.
+ *
+ * Goal-only movements are hidden unless `scope` is `goal`: they count for
+ * their goal and nowhere else, so the general list would double-count them
+ * against what the owner already recorded.
  */
 export async function listTransactions(
   supabase: Client,
@@ -142,7 +150,7 @@ export async function listTransactions(
     .from('transactions')
     .select(
       `id, occurred_on, direction, status, amount_usd, amount_local, local_currency,
-       category_id, account_id, to_account_id, goal_id, tags, notes,
+       category_id, account_id, to_account_id, goal_id, goal_only, tags, notes,
        category:category_id (name),
        account:account_id (name),
        to_account:to_account_id (name),
@@ -151,7 +159,8 @@ export async function listTransactions(
     )
     .order('occurred_on', { ascending: false })
     .order('created_at', { ascending: false })
-    .range(offset, offset + pageSize - 1);
+    .range(offset, offset + pageSize - 1)
+    .eq('goal_only', filters.scope === 'goal');
 
   if (filters.from !== undefined) query = query.gte('occurred_on', filters.from);
   if (filters.to !== undefined) query = query.lte('occurred_on', filters.to);
@@ -190,6 +199,7 @@ export async function listTransactions(
       toAccountName: row.to_account?.name ?? null,
       goalId: row.goal_id,
       goalName: row.goal?.name ?? null,
+      goalOnly: row.goal_only,
       tags: row.tags ?? [],
       notes: row.notes,
     })),

@@ -28,6 +28,7 @@ const filters: TransactionFilters = {
   status: param('status') as TxStatus | undefined,
   tag: param('tag'),
   search: param('q'),
+  scope: param('scope') === 'goal' ? 'goal' : 'general',
   page,
 };
 
@@ -51,6 +52,7 @@ const initialFilters: Record<string, string> = {
   status: param('status') ?? '',
   tag: param('tag') ?? '',
   q: param('q') ?? '',
+  scope: param('scope') === 'goal' ? 'goal' : '',
 };
 ---
 

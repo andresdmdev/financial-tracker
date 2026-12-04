@@ -31,6 +31,11 @@ const STATUS_OPTIONS: FieldOption[] = [
   { value: 'pending', label: 'Pendiente' },
 ];
 
+const SCOPE_OPTIONS: FieldOption[] = [
+  { value: ALL, label: 'Mis transacciones' },
+  { value: 'goal', label: 'Solo de metas' },
+];
+
 /**
  * Collapsible filter bar for the transaction list.
  *
@@ -177,6 +182,14 @@ export default function TransactionsFilters({ lookups, initial }: Props): React.
             value={values.status === '' || values.status === undefined ? ALL : values.status}
             options={STATUS_OPTIONS}
             onChange={(value) => set('status', value)}
+          />
+
+          <SelectField
+            label="Origen"
+            value={values.scope === 'goal' ? 'goal' : ALL}
+            options={SCOPE_OPTIONS}
+            hint="Solo de metas: movimientos que cuentan únicamente en su meta"
+            onChange={(value) => set('scope', value)}
           />
 
           <Field label="Etiqueta" htmlFor="tag">
