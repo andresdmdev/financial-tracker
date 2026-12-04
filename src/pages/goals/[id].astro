@@ -212,41 +212,48 @@ function movementMeta(movement: GoalMovement): string {
             {recent.map((movement) => {
               const author = authorLabel(movement);
               return (
-                <li class="flex items-start justify-between gap-4 py-3 text-sm first:pt-0">
-                  <div class="min-w-0">
-                    <span class="block font-medium">{movementTitle(movement)}</span>
-                    <span class="block text-xs text-muted-foreground">{movementMeta(movement)}</span>
-                    {movement.notes !== null && (
-                      <p class="mt-1 text-xs text-muted-foreground">{movement.notes}</p>
-                    )}
-                    {movement.tags.length > 0 && (
-                      <div class="mt-1.5 flex flex-wrap gap-1.5">
-                        {movement.tags.map((tag) => (
-                          <Badge variant="outline" className="font-normal">
-                            {tag}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div class="shrink-0 text-right">
-                    <span
-                      class:list={[
-                        'tabular block text-base font-medium whitespace-nowrap sm:text-sm',
-                        movement.direction === 'expense' ? 'text-destructive' : 'text-success',
-                      ]}
-                    >
-                      {movement.direction === 'expense' ? '−' : '+'}
-                      {formatUsd(movement.amountUsd)}
-                    </span>
-                    {author !== null && (
+                <li class="py-4 text-sm first:pt-0 last:pb-0">
+                  <div class="flex items-start justify-between gap-4">
+                    <div class="min-w-0 flex-1">
+                      <span class="block font-medium break-words">{movementTitle(movement)}</span>
+                      <span class="block text-xs text-muted-foreground">{movementMeta(movement)}</span>
+                      {movement.notes !== null && (
+                        <p class="mt-1 text-xs break-words text-muted-foreground">{movement.notes}</p>
+                      )}
+                      {movement.tags.length > 0 && (
+                        <div class="mt-2 flex flex-wrap gap-1.5">
+                          {movement.tags.map((tag) => (
+                            <Badge
+                              variant="outline"
+                              className="h-auto max-w-full font-normal break-all whitespace-normal"
+                            >
+                              {tag}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div class="shrink-0 text-right">
                       <span
-                        class="mt-0.5 block text-[11px] text-muted-foreground"
-                        title={movement.createdByEmail ?? undefined}
+                        class:list={[
+                          'tabular block text-base font-medium whitespace-nowrap sm:text-sm',
+                          movement.direction === 'expense' ? 'text-destructive' : 'text-success',
+                        ]}
                       >
-                        {author}
+                        {movement.direction === 'expense' ? '−' : '+'}
+                        {formatUsd(movement.amountUsd)}
                       </span>
-                    )}
+                      {author !== null && (
+                        <span
+                          class="mt-0.5 block max-w-[9rem] truncate text-[11px] text-muted-foreground sm:max-w-[14rem]"
+                          title={movement.createdByEmail ?? author}
+                        >
+                          {author}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div class="mt-2.5 flex flex-wrap items-center gap-2">
                     <MovementReceipts
                       goalId={goal.id}
                       transactionId={movement.id}
@@ -259,7 +266,7 @@ function movementMeta(movement: GoalMovement): string {
                     {movement.goalOnly && (
                       <Badge
                         variant="outline"
-                        className="mt-1 font-normal text-muted-foreground"
+                        className="font-normal text-muted-foreground"
                         title="Cuenta en esta meta, no en las transacciones generales"
                       >
                         Solo en la meta

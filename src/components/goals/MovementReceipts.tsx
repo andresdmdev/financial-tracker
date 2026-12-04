@@ -105,10 +105,10 @@ export default function MovementReceipts({
         <button
           type="button"
           className={cn(
-            'mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] transition-colors',
+            'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs transition-colors',
             receipts.length > 0
-              ? 'bg-primary/8 font-medium text-primary hover:bg-primary/14'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              ? 'border-primary/25 bg-primary/8 font-medium text-primary hover:bg-primary/14'
+              : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
           )}
           aria-label={receipts.length > 0 ? `Ver ${receipts.length} recibos` : 'Adjuntar recibo'}
         >
